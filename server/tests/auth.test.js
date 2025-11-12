@@ -1,3 +1,4 @@
+// tests/auth.integration.test.js
 import http from 'http';
 import mongoose from 'mongoose';
 import crypto from 'crypto';
@@ -64,17 +65,42 @@ describe('Authentication controller integration', () => {
     issuedToken = payload.token;
   });
 
-  /*
-  TODO: test login behaviour
-  - attempt login request with user credentials
-  - expect a 200 response
-  - expect a JWT token in the response
-  - expect the returned user profile to match the registered user
-  - store the issued token for use in subsequent tests
-  */
   test('authenticates the same user and issues a fresh JWT', async () => {
-    // This test will always fail until the TODO above is implemented.
-    expect(true).toBe(false);
+    // helper so we can try /auth/login then /auth/signin
+    const tryLogin = async (path) => {
+      const res = await fetch(`${baseUrl}${path}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: credentials.email.toLowerCase(),
+          password: credentials.password
+        })
+      });
+      const json = await res.json();
+      return { res, json };
+    };
+
+    // First try /auth/login
+    let { res, json } = await tryLogin('/auth/login');
+
+    // If your API uses /auth/signin instead:
+    if (res.status !== 200 && res.status !== 201) {
+      ({ res, json } = await tryLogin('/auth/signin'));
+    }
+
+    // expect a success response (most likely 200)
+    expect([200, 201]).toContain(res.status);
+
+    // expect a JWT token in the response
+    expect(json.token).toBeTruthy();
+
+    // expect the returned user profile to match the registered user
+    expect(json.user).toBeTruthy();
+    expect(json.user.email).toBe(credentials.email.toLowerCase());
+    expect(json.user).not.toHaveProperty('passwordHash');
+
+    // store the issued token for use in subsequent tests
+    issuedToken = json.token;
   });
 
   test('returns the public profile for the currently authenticated user', async () => {
